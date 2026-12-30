@@ -2,6 +2,7 @@
 "use strict";
 (()=>{
 window.WEB=true;
+const janela=window.open.bind(window); // abre-janela do navegador (o app usa o mesmo nome)
 const V="https://www.gstatic.com/firebasejs/10.12.2/firebase-";
 const IMG=new Map();
 window.imgUrl=id=>IMG.get(id)||"";
@@ -20,6 +21,8 @@ const ready=(async()=>{
     await new Promise(r=>{const off=A.onAuthStateChanged(auth,()=>{off();r()})});
     if(auth.currentUser){try{await F.getDocFromServer(F.doc(fs,"admin","dono"));isOwner=true}catch{}}
     F.onSnapshot(F.collection(fs,"images"),s=>{IMG.clear();s.docs.forEach(d=>IMG.set(d.id,d.data().d));dispatchEvent(new Event("imagens"))},()=>{});
+    const painel=window.open;
+    window.open=(a,...r)=>/^(https?:|about:|$)/.test(String(a??""))?janela(a,...r):painel(a,...r);
     loginButton();
     return true;
   }catch(e){console.error(e);window.WEB_ERR="Não consegui conectar. Confira a internet e o config.js.";return false}
