@@ -23,6 +23,18 @@ const ready=(async()=>{
     F.onSnapshot(F.collection(fs,"images"),s=>{IMG.clear();s.docs.forEach(d=>IMG.set(d.id,d.data().d));dispatchEvent(new Event("imagens"))},()=>{});
     const painel=window.open;
     window.open=(a,...r)=>/^(https?:|about:|$)/.test(String(a??""))?janela(a,...r):painel(a,...r);
+    /* Restaurar backup: grava cada grupo de uma vez e mostra o resultado (substitui o bulk do app) */
+    window.bulk=async data=>{
+      const linhas=[];
+      for(const c of["images","teams","players","matches","comps","votes","coaches","selections"]){
+        const l=data[c]||[];if(!l.length)continue;
+        try{
+          for(let i=0;i<l.length;i+=400){const b=F.writeBatch(fs);l.slice(i,i+400).forEach(([id,o])=>b.set(F.doc(fs,c,id),o));await b.commit()}
+          linhas.push("OK "+c+": "+l.length);
+        }catch(e){console.error(c,e);linhas.push("ERRO "+c+": "+(e.code||"")+" "+String(e.message||e).slice(0,160))}
+      }
+      alert("Restauração\n"+linhas.join("\n"));
+    };
     loginButton();
     return true;
   }catch(e){console.error(e);window.WEB_ERR="Não consegui conectar. Confira a internet e o config.js.";return false}
