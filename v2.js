@@ -358,7 +358,14 @@ V.times=()=>{const ts=all("teams").map(t=>({t,n:level(t.id).v})).sort((a,b)=>b.n
 const rankV3=V.ranking;
 V.ranking=()=>`<div class="f2" style="margin-bottom:10px"><a class="btn sec" href="#arena" data-goarena style="text-align:center">⚔️ Ranking individual</a><a class="btn sec" href="#recordes" style="text-align:center">📜 Recordes</a></div>`+rankV3();
 const ligaV3=V.liga;
-V.liga=id=>{let html=ligaV3(id);const c=id==="ver"&&compDoc(comp);if(c&&canEdit())html+=`<button class="btn sec" data-edit="cupfoto" data-id="${esc(c.id)}" style="width:100%;margin-bottom:10px">📷 Foto do troféu deste torneio</button>`;return html};
+V.liga=id=>{let html=ligaV3(id);
+ if(id==="ver"){const c=compDoc(comp);if(!c)return html;const img=imgTag(cupImg(c.id));if(!img&&!canEdit())return html;
+  const card=`<div class="card" style="text-align:center">${img?`<div style="max-width:220px;margin:auto">${img.replace('<img ','<img style="width:100%;border-radius:12px" ')}</div>`:'<div style="font-size:60px">🏆</div>'}<b>Taça: ${esc(c.name)}</b>${canEdit()?`<button class="btn" data-edit="cupfoto" data-id="${esc(c.id)}" style="width:100%;margin-top:10px">📷 ${img?"Trocar":"Colocar"} foto da taça</button>`:""}</div>`;
+  const i=html.indexOf("</a>")+4;return html.slice(0,i)+card+html.slice(i)}
+ /* na lista, a foto da taça substitui o ícone */
+ for(const c of all("comps")){const img=imgTag(cupImg(c.id));if(!img)continue;const at=html.indexOf(`data-comp-open="${esc(c.name)}"`);if(at<0)continue;const i=html.indexOf('<div class="big">🏆</div>',at);if(i<0)continue;
+  html=html.slice(0,i)+img.replace('<img ','<img style="width:56px;height:56px;object-fit:contain;border-radius:8px" ')+html.slice(i+'<div class="big">🏆</div>'.length)}
+ return html};
 const panelBase=V.painel;
 V.painel=()=>(owner?newDuel():"")+panelBase();
 
