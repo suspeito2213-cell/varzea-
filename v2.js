@@ -471,13 +471,14 @@ function sobras(c,par){if(!c||c.format==="mata")return[];const legs=c.legs===2?2
   out.push(...[...same,...rest].slice(0,n))}
  return out}
 async function apaga(l){for(const m of l)await ref("matches",m.id).delete()}
+const primeira=c=>compMatches(c.name).map(m=>m.date).sort()[0];
 /* completa a tabela sozinho: tira repetidos, repõe o que falta e desvia das datas dos jogos do dono */
 async function organiza(c){if(!c||c.format==="mata")return 0;const tira=sobras(c);await apaga(tira);let n=tira.length;
  const ms=compMatches(c.name).filter(m=>!m.fase&&!tira.some(x=>x.id===m.id)),busy=new Set(),mark=m=>{busy.add(m.date+m.home);busy.add(m.date+m.away)};
  const livre=m=>{let d=m.date;while(busy.has(d+m.home)||busy.has(d+m.away))d=addDay(d,7);return d};
  ms.filter(m=>meu(c,m)).forEach(mark);
  for(const m of ms.filter(m=>!meu(c,m))){const d=livre(m);if(d!==m.date){await ref("matches",m.id).set(noId({...m,date:d}));n++}mark({...m,date:d})}
- let k=0;for(const par of faltando(c,tira)){const m={...par,comp:c.name,fase:"",legs:1,status:"agendado",date:addDay(today(),1),time:ms.at(-1)?.time||"10:00",venue:"",notes:"",hs:0,as:0,ph:0,pa:0,sh:{},sa:{},stats:{}};m.date=livre(m);mark(m);await ref("matches",`${c.id}_x${Date.now().toString(36)}${k++}`).set(m);n++}
+ let k=0;for(const par of faltando(c,tira)){const m={...par,comp:c.name,fase:"",legs:1,status:"agendado",date:primeira(c)||addDay(today(),1),time:ms.at(-1)?.time||"10:00",venue:"",notes:"",hs:0,as:0,ph:0,pa:0,sh:{},sa:{},stats:{}};m.date=livre(m);mark(m);await ref("matches",`${c.id}_x${Date.now().toString(36)}${k++}`).set(m);n++}
  return n}
 const matchFormV5=F.match;
 F.match=id=>{matchFormV5(id);const form=$("#sheet form");if(!form||$("#sheet").hidden||!form.elements.home)return;const save=form.onsubmit;
@@ -497,13 +498,12 @@ function faltando(c,fora){const teams=(c.teams||[]).filter(t=>D.teams.has(t)),le
 function emRodadas(list){const rest=[...list],out=[];while(rest.length){const used=new Set(),r=[];for(let i=0;i<rest.length;){const m=rest[i];if(used.has(m.home)||used.has(m.away)){i++;continue}used.add(m.home);used.add(m.away);r.push(m);rest.splice(i,1)}out.push(r)}return out}
 F.arrumar=compId=>{const c=D.comps.get(compId),tira=sobras(c),novos=faltando(c,tira),pend=compMatches(c.name).filter(m=>!m.fase&&!meu(c,m)&&!tira.some(x=>x.id===m.id));
  const nome=m=>esc(tname(m.home))+" × "+esc(tname(m.away)),lista=(t,l)=>l.length?`<details><summary>${t}: ${l.length}</summary><p class="mut">${l.map(nome).join("<br>")}</p></details>`:`<p>${t}: nenhum</p>`;
- open("Arrumar tabela",`<div class="card">${lista("🧹 Repetidos que saem",tira)}${lista("➕ Confrontos que faltam",novos)}<p>📅 Jogos a remarcar: ${pend.length+novos.length}</p><p class="mut">Os jogos que você colocou, editou ou que têm resultado não mudam.</p></div><label><input type="checkbox" name="re" style="display:inline;width:auto" checked> Remarcar os jogos que ainda não foram jogados</label>`+inp("date","Próxima rodada em",addDay(today(),1),'type="date" required')+inp("gap","Dias entre rodadas",7,'inputmode="numeric"')+inp("time","Hora","10:00",'type="time"'),
+ open("Arrumar tabela",`<div class="card">${lista("🧹 Repetidos que saem",tira)}${lista("➕ Confrontos que faltam",novos)}<p>📅 Jogos a remarcar: ${pend.length+novos.length}</p><p class="mut">Os jogos que você colocou, editou ou que têm resultado não mudam.</p></div><label><input type="checkbox" name="re" style="display:inline;width:auto" checked> Remarcar os jogos que ainda não foram jogados</label>`+inp("date","📅 Começar em (pode ser antes de hoje)",primeira(c)||addDay(today(),1),'type="date" required')+inp("gap","Dias entre rodadas",7,'inputmode="numeric"')+inp("time","Hora","10:00",'type="time"'),
  async f=>{const start=f.get("date"),gap=Math.max(1,int(f.get("gap"))),time=f.get("time"),re=!!f.get("re");
-  if(re&&start<today()){toast("Escolha uma data de hoje em diante.");return false}
   const base={comp:c.name,fase:"",legs:1,status:"agendado",venue:"",notes:"",hs:0,as:0,ph:0,pa:0,sh:{},sa:{},stats:{}};
   const todos=[...(re?pend:[]),...novos.map((m,i)=>({...base,...m,id:`${compId}_x${Date.now().toString(36)}${i}`}))];
-  await apaga(tira);let r=0;
-  for(const rodada of emRodadas(todos)){for(const m of rodada)await ref("matches",m.id).set(noId({...m,date:addDay(start,r*gap),time}));r++}
+  await apaga(tira);let r=0;const busy=new Set();compMatches(c.name).filter(m=>meu(c,m)).forEach(m=>{busy.add(m.date+m.home);busy.add(m.date+m.away)});
+  for(const rodada of emRodadas(todos)){for(const m of rodada){let d=addDay(start,r*gap);while(busy.has(d+m.home)||busy.has(d+m.away))d=addDay(d,gap);busy.add(d+m.home);busy.add(d+m.away);await ref("matches",m.id).set(noId({...m,date:d,time}))}r++}
   season="all";toast("Tabela arrumada ✔");render()})};
 const ligaV5=V.liga;
 V.liga=id=>{let html=ligaV5(id);const c=id==="ver"&&canEdit()&&compDoc(comp);if(!c||c.format==="mata"||!compMatches(c.name).length)return html;const n=sobras(c).length,f=faltando(c,sobras(c)).length;
