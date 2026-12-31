@@ -314,7 +314,7 @@ function badges(id){return allTime(()=>{const h=history(id),t=totals(id),d=duelT
  const most=Math.max(0,...h.map(m=>int(m.stats[id].g)),...duels().filter(m=>m.mode!=="golgol").map(m=>int(m.stats?.[id]?.g))),top=Math.max(0,...h.map(m=>num(m.stats[id].r)));
  return[["⚽","Primeiro gol",t.g,1],["🎩","Hat-trick",most,3],["💣","10 gols",t.g,10],["🚀","50 gols",t.g,50],["🎯","10 assistências",t.a,10],["🌟","5x craque do jogo",t.motm,5],["💯","Nota 9 num jogo",top,9],["👕","10 jogos",t.j,10],["🎖️","50 jogos",t.j,50],["🧱","5 jogos sem sofrer gol",t.cs,5],["⚔️","Primeira vitória na Arena",d.V,1],["🔥","5 duelos vencidos seguidos",d.best,5],["👑","20 vitórias na Arena",d.V,20]].map(([i,n,v,m])=>({i,n,v:Math.min(v,m),m,ok:v>=m}))})}
 const addCup=(kind,id)=>canEdit()?`<button class="btn" data-edit="trofeu" data-id="${kind}:${esc(id)}" style="width:100%;margin-bottom:10px">📷 + Adicionar troféu com foto</button>`:"";
-const cupItem=(x,kind,ref_)=>canEdit()?`<a href="#" data-cupedit="${kind}:${esc(ref_)}:${esc(x.id)}">${cup(x.n,[x.y,"toque para editar"].filter(Boolean).join(" · "),x.img)}</a>`:cup(x.n,x.y,x.img);
+let cupItem=(x,kind,ref_)=>canEdit()?`<a href="#" data-cupedit="${kind}:${esc(ref_)}:${esc(x.id)}">${cup(x.n,[x.y,"toque para editar"].filter(Boolean).join(" · "),x.img)}</a>`:cup(x.n,x.y,x.img);
 trophyHtml=id=>{const t=trophies(id);
  const items=[...t.won.map(x=>openComp(x.c.name,cup(x.c.name,"Campeão "+(x.c.year||""),cupImg(x.c.id)),"")),...t.old.map(x=>typeof x==="string"?cup(x,"",""):cupItem(x,"team",id))];
  return addCup("team",id)+`<div class="card"><h3>🏆 Sala de troféus (${items.length})</h3>${items.length?shelf(items):'<span class="mut">A estante ainda está esperando o primeiro título.</span>'}</div>`+(t.vice.length?`<div class="card"><h3>🥈 Vice-campeonatos</h3>${shelf(t.vice.map(x=>openComp(x.c.name,cup(x.c.name,x.c.year,"","🥈"),"")))}</div>`:"")};
@@ -378,3 +378,84 @@ document.addEventListener("change",e=>{const d=e.target.dataset;if(d.riv!==undef
 const renderV3=render;
 render=function(){renderV3();const n=$("#nav"),r=route()[0];if(n&&!n.querySelector('[href="#arena"]'))n.querySelector('[href="#times"]')?.insertAdjacentHTML("beforebegin",`<a href="#arena" class="${["arena","duelo","duelista"].includes(r)?"on":""}"><span>⚔️</span>Arena</a>`)};
 addEventListener("imagens",()=>render());
+
+/* ================= organizar jogos, elenco pela data e nível dos títulos antigos ================= */
+/* em que time o jogador estava numa data */
+function teamOn(p,date){const jogo=matches().find(m=>m.date===date&&m.stats?.[p.id]);if(jogo)return jogo.stats[p.id].t;
+ const next=(p.moves||[]).filter(x=>x.d).sort((a,b)=>a.d.localeCompare(b.d)).find(x=>x.d>date);return next?next.from:p.teamId||""}
+const rosterOn=(t,date)=>all("players").filter(p=>teamOn(p,date)===t||p.also?.includes(t)).sort((a,b)=>GRP(a.pos)-GRP(b.pos)||int(a.num)-int(b.num));
+const noId=({id,...o})=>o;
+
+/* formulário de jogo: ao escolher a data, ajusta situação, técnicos e elencos */
+const matchFormV4=F.match;
+F.match=id=>{matchFormV4(id);const form=$("#sheet form");if(!form||$("#sheet").hidden||!form.elements.date)return;
+ const apply=status=>{const date=form.date.value;if(!date)return;
+  if(status){if(date>today())form.status.value="agendado";else if(date<today()&&form.status.value==="agendado")form.status.value="encerrado"}
+  form.ch.value=coachOf(form.home.value,date);form.ca.value=coachOf(form.away.value,date);
+  form.querySelectorAll("select[data-extra]").forEach(s=>{const t=s.dataset.extra,card=s.closest(".card"),want=rosterOn(t,date).map(p=>p.id);
+   card.querySelectorAll("details").forEach(d=>{if(!d.querySelector(".on").checked&&!want.includes(d.dataset.p)){const p=D.players.get(d.dataset.p);if(p&&![...s.options].some(o=>o.value===p.id))s.add(new Option(p.name,p.id));d.remove()}});
+   for(const pid of want){if([...form.querySelectorAll("details")].some(d=>d.dataset.p===pid)||![...s.options].some(o=>o.value===pid))continue;
+    s.value=pid;s.dispatchEvent(new Event("change",{bubbles:true}));const d=[...card.querySelectorAll("details")].find(d=>d.dataset.p===pid);if(d){d.querySelector(".on").checked=false;d.open=false}}})};
+ form.date.closest("label").parentElement.insertAdjacentHTML("afterend",'<p class="mut" style="margin-bottom:10px">📅 Ao escolher a data, o app ajusta a situação, os técnicos e quem estava em cada time.</p>');
+ form.addEventListener("change",e=>{const n=e.target.name;if(n==="date"){apply(true);toast("Ajustei o jogo pela data ✔")}else if(n==="home"||n==="away")apply(false);
+  if(n==="comp"&&form.comp.value==="Amistoso")form.fase.value=""});
+ if(!id)apply(true)};
+
+/* quem joga cada jogo */
+F.quem=id=>{const m=D.matches.get(id);if(!m)return;const mins=compDoc(m.comp)?.mins||90;
+ const box=(p,t)=>`<label style="display:block"><input type="checkbox" name="q" value="${esc(t)}|${esc(p.id)}" style="display:inline;width:auto" ${m.stats?.[p.id]?.t===t?"checked":""}> ${esc(p.name)} <span class="mut">${p.pos}</span></label>`;
+ const card=t=>{const here=rosterOn(t,m.date),extraP=Object.entries(m.stats||{}).filter(([i,s])=>s.t===t&&!here.some(p=>p.id===i)).map(([i])=>D.players.get(i)).filter(Boolean),main=[...here,...extraP],rest=all("players").filter(p=>!main.includes(p)).sort((a,b)=>a.name.localeCompare(b.name));
+  return `<div class="card" data-team="${esc(t)}"><h3>${esc(tname(t))}</h3><button type="button" class="chip" data-allteam style="margin-bottom:8px">Marcar o elenco todo</button><div class="main">${main.map(p=>box(p,t)).join("")||'<p class="mut">Ninguém neste time nessa data.</p>'}</div><details><summary class="mut">Outros jogadores (convidados)</summary>${rest.map(p=>box(p,t)).join("")}</details></div>`};
+ const form=open(`Quem joga · ${br(m.date)}`,(m.date<today()&&m.status==="agendado"?'<div class="card mut">Este jogo já passou. Ao salvar com jogadores, ele conta como encerrado, então confira o placar.</div>':"")+card(m.home)+card(m.away),
+ async f=>{const stats={};for(const v of f.getAll("q")){const[t,p]=v.split("|");if(stats[p]){toast("Um jogador está marcado nos dois times.");return false}stats[p]=m.stats?.[p]?.t===t?m.stats[p]:{t,r:0,g:0,a:0,min:mins,yc:0,rc:0,sv:0,og:0,err:0,sub:false}}
+  await ref("matches",id).set(noId(fix({...D.matches.get(id),stats})));render()});
+ form.addEventListener("click",e=>{if("allteam"in e.target.dataset)e.target.closest("[data-team]").querySelectorAll(".main input").forEach(i=>i.checked=true)})};
+
+/* organizar todos os jogos do campeonato de uma vez */
+F.org=compId=>{const c=D.comps.get(compId),ms=compMatches(c.name);if(!ms.length)return toast("Este torneio ainda não tem jogos.");
+ const teams=teamOpts(),phases=[["","Liga / grupos"],...[...PH,"3º lugar"].map(x=>[x,x])];
+ const row=(m,i)=>`<div class="card" data-m="${esc(m.id)}"><h3>Jogo ${i+1}</h3><div class="f2">${sel("h"+i,"Mandante",teams,m.home)}${sel("a"+i,"Visitante",teams,m.away)}</div><div class="f2">${inp("d"+i,"Data",m.date,`type="date" data-date="${i}" required`)}${inp("t"+i,"Hora",m.time,'type="time"')}</div><div class="f2">${inp("s"+i,"Gols mandante",m.status==="agendado"?"":m.hs,'inputmode="numeric" placeholder="–"')}${inp("v"+i,"Gols visitante",m.status==="agendado"?"":m.as,'inputmode="numeric" placeholder="–"')}</div><div class="f2">${sel("f"+i,"Fase",phases,m.fase||"")}${inp("l"+i,"Local",m.venue)}</div></div>`;
+ const form=open(`Jogos · ${esc(c.name)}`,`<p class="mut" style="margin-bottom:8px">Troque os times, datas e placares. Se trocar um time, os jogadores do time antigo saem daquele jogo.</p><label><input type="checkbox" name="push" style="display:inline;width:auto" checked> Ao mudar uma data, empurrar junto os jogos seguintes ainda agendados</label>${ms.map(row).join("")}`,
+ async f=>{for(let i=0;i<ms.length;i++)if(f.get("h"+i)===f.get("a"+i)){toast(`Jogo ${i+1}: escolha dois times diferentes.`);return false}
+  let n=0;for(let i=0;i<ms.length;i++){const old=D.matches.get(ms[i].id),o=noId({...old});const h=f.get("h"+i),a=f.get("a"+i),date=f.get("d"+i),hs=String(f.get("s"+i)).trim(),as_=String(f.get("v"+i)).trim();
+   if(h===old.away&&a===old.home){o.ch=old.ca||"";o.ca=old.ch||"";o.ph=old.pa;o.pa=old.ph;o.sh=old.sa||{};o.sa=old.sh||{}}
+   else{if(h!==old.home)delete o.ch;if(a!==old.away)delete o.ca}
+   o.home=h;o.away=a;o.date=date;o.time=f.get("t"+i);o.fase=f.get("f"+i);o.venue=f.get("l"+i);o.stats=Object.fromEntries(Object.entries(old.stats||{}).filter(([,s])=>s.t===h||s.t===a));
+   if(date>today()){o.status="agendado";o.hs=0;o.as=0}else if(hs!==""||as_!==""){o.hs=int(hs);o.as=int(as_);if(o.status==="agendado")o.status="encerrado"}else if(old.status!=="agendado"){o.status="agendado";o.hs=0;o.as=0}
+   const clean_=clean(o);if(JSON.stringify(clean_)!==JSON.stringify(clean(noId(old)))){await ref("matches",ms[i].id).set(clean_);n++}}
+  toast(n+" jogo(s) atualizado(s)");render()});
+ form.addEventListener("change",e=>{const i=e.target.dataset.date;if(i===undefined)return;const before=e.target.dataset.prev||ms[+i].date,now=e.target.value;e.target.dataset.prev=now;if(!form.push.checked||!now)return;
+  const delta=Math.round((new Date(now)-new Date(before))/864e5);form.querySelectorAll("[data-date]").forEach(x=>{const k=+x.dataset.date;if(k>+i&&ms[k].status==="agendado"){const v=addDay(x.value,delta);x.value=v;x.dataset.prev=v}})})};
+
+/* botões na tela do torneio */
+const ligaV4=V.liga;
+V.liga=id=>{const c=id==="ver"&&canEdit()&&compDoc(comp);if(!c)return ligaV4(id);
+ const base=mrow,tools=m=>`<div class="row" style="padding-bottom:8px"><button class="chip" data-edit="quem" data-id="${esc(m.id)}">👥 Quem joga</button><button class="chip" data-edit="match" data-id="${esc(m.id)}">✏️ Notas e gols</button></div>`;
+ mrow=m=>base(m)+tools(m);let html;try{html=ligaV4(id)}finally{mrow=base}
+ const ko=compMatches(c.name).filter(m=>m.fase);
+ if(compMatches(c.name).length)html=html.replace("Criar jogo manualmente</button>",`Criar jogo manualmente</button><button class="btn" data-edit="org" data-id="${esc(c.id)}" style="width:100%;margin-bottom:10px">🗓️ Organizar todos os jogos</button>`);
+ return html+(ko.length?`<div class="card"><h3>Jogos do mata-mata</h3>${ko.map(m=>`<div class="mut">${esc(m.fase)}</div>${base(m)}${tools(m)}`).join("")}</div>`:"")};
+
+/* ---------- nível dos títulos de antes do app ---------- */
+const lvOpts=[1,2,3,4,5].map(n=>[String(n),"★".repeat(n)+"☆".repeat(5-n)]);
+const oldInfo=(team,name)=>D.selections.get("lv_"+team)?.map?.[name]||{};
+const withStars=(html,n)=>html.replace(/<\/div>$/,`<div>${stars(n)}</div></div>`);
+cupItem=(x,kind,rid)=>{const card=withStars(cup(x.n,[x.y,canEdit()&&"toque para editar"].filter(Boolean).join(" · "),x.img),x.lv);return canEdit()?`<a href="#" data-cupedit="${kind}:${esc(rid)}:${esc(x.id)}">${card}</a>`:card};
+const oldCup=(team,name)=>{const i=oldInfo(team,name),card=withStars(cup(name,canEdit()?"toque para dar nível e foto":"",i.img),i.lv);return canEdit()?`<a href="#" data-oldcup="${esc(name)}" data-team-id="${esc(team)}">${card}</a>`:card};
+F.oldcup=(team,name)=>{const i=oldInfo(team,name);open(esc(name),sel("lv","Nível do campeonato",lvOpts,String(i.lv||3))+fileInp("Foto da taça"),
+ async f=>{const img=await upload(f.get("file"),i.img),map={...(D.selections.get("lv_"+team)?.map||{}),[name]:{lv:int(f.get("lv")),img:img||""}};await ref("selections","lv_"+team).set({type:"oldlv",name:"nivel",map});render()})};
+F.trofeu=(key,editId)=>{const[kind,rid]=key.split(":"),t=D.selections.get(editId)||{};
+ const form=open(editId?"Editar troféu":"Troféu de antes do app",inp("n","Nome do campeonato",t.n,"required")+inp("y","Ano",t.y||today().slice(0,4),'inputmode="numeric"')+sel("lv","Nível do campeonato",lvOpts,String(t.lv||3))+fileInp("Foto do troféu")+(editId?'<button type="button" class="btn del" id="delcup" style="width:100%;margin-bottom:10px">Excluir troféu</button>':""),
+ async f=>{const img=await upload(f.get("file"),t.img);await ref("selections",editId||"tr_"+Date.now().toString(36)).set({type:"trophy",name:"trofeu",kind,ref:rid,n:String(f.get("n")).trim(),y:String(f.get("y")).trim(),lv:int(f.get("lv")),img:img||""});render()});
+ form.querySelector("#delcup")?.addEventListener("click",()=>ask("Excluir este troféu?",async()=>{try{await ref("selections",editId).delete();$("#sheet").hidden=true;render()}catch(e){toast(why(e))}}))};
+trophyHtml=id=>{const t=trophies(id);
+ const items=[...t.won.map(x=>openComp(x.c.name,withStars(cup(x.c.name,"Campeão "+(x.c.year||""),cupImg(x.c.id)),x.c.imp),"")),...t.old.map(x=>typeof x==="string"?oldCup(id,x):cupItem(x,"team",id))];
+ return addCup("team",id)+`<div class="card"><h3>🏆 Sala de troféus (${items.length})</h3>${items.length?shelf(items):'<span class="mut">A estante ainda está esperando o primeiro título.</span>'}</div>`+(t.vice.length?`<div class="card"><h3>🥈 Vice-campeonatos</h3>${shelf(t.vice.map(x=>openComp(x.c.name,cup(x.c.name,x.c.year,"","🥈"),"")))}</div>`:"")};
+/* o nível dos títulos antigos pesa nas estrelas do clube */
+level=id=>allTime(()=>{const s=squad(id),f=[];
+ if(s.length)f.push(["Força do elenco",clamp((s.reduce((n,p)=>n+ovr(p),0)/s.length-40)/10)]);
+ const r=teamStats(id);if(r.j)f.push(["Aproveitamento",clamp(1+aprov(r)*.045)]);
+ const notas=s.map(p=>totals(p.id)).filter(t=>t.n);if(notas.length)f.push(["Notas dos jogadores",clamp(notas.reduce((n,t)=>n+t.avg,0)/notas.length-4)]);
+ if(all("teams").some(t=>{const x=trophies(t.id);return x.won.length+x.old.length})){const x=trophies(id);f.push(["Títulos",clamp(1+x.won.reduce((n,y)=>n+(y.c.imp||3)*.35,0)+x.old.reduce((n,y)=>n+((typeof y==="string"?oldInfo(id,y).lv:y.lv)||3)*.35,0))])}
+ return{v:f.length?f.reduce((n,x)=>n+x[1],0)/f.length:1,f}});
+document.addEventListener("click",e=>{const a=e.target.closest("[data-oldcup]");if(!a)return;e.preventDefault();if(canEdit())F.oldcup(a.dataset.teamId,a.dataset.oldcup)});
