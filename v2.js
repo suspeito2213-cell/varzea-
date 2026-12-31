@@ -422,8 +422,8 @@ F.org=compId=>{const c=D.comps.get(compId),ms=compMatches(c.name);if(!ms.length)
    else{if(h!==old.home)delete o.ch;if(a!==old.away)delete o.ca}
    o.home=h;o.away=a;o.date=date;o.time=f.get("t"+i);o.fase=f.get("f"+i);o.venue=f.get("l"+i);o.stats=Object.fromEntries(Object.entries(old.stats||{}).filter(([,s])=>s.t===h||s.t===a));
    if(date>today()){o.status="agendado";o.hs=0;o.as=0}else if(hs!==""||as_!==""){o.hs=int(hs);o.as=int(as_);if(o.status==="agendado")o.status="encerrado"}else if(old.status!=="agendado"){o.status="agendado";o.hs=0;o.as=0}
-   const clean_=clean(o);if(JSON.stringify(clean_)!==JSON.stringify(clean(noId(old)))){await ref("matches",ms[i].id).set(clean_);n++}}
-  toast(n+" jogo(s) atualizado(s)");render()});
+   const clean_=clean(o);if(JSON.stringify(clean_)!==JSON.stringify(clean(noId(old)))){await ref("matches",ms[i].id).set({...clean_,meu:true});n++}}
+  if(n)await organiza(c);toast(n+" jogo(s) atualizado(s)");render()});
  form.addEventListener("change",e=>{const i=e.target.dataset.date;if(i===undefined)return;const before=e.target.dataset.prev||ms[+i].date,now=e.target.value;e.target.dataset.prev=now;if(!form.push.checked||!now)return;
   const delta=Math.round((new Date(now)-new Date(before))/864e5);form.querySelectorAll("[data-date]").forEach(x=>{const k=+x.dataset.date;if(k>+i&&ms[k].status==="agendado"){const v=addDay(x.value,delta);x.value=v;x.dataset.prev=v}})})};
 
@@ -461,19 +461,31 @@ level=id=>allTime(()=>{const s=squad(id),f=[];
 document.addEventListener("click",e=>{const a=e.target.closest("[data-oldcup]");if(!a)return;e.preventDefault();if(canEdit())F.oldcup(a.dataset.teamId,a.dataset.oldcup)});
 
 /* ================= liga: o resultado lançado substitui o jogo agendado (sem repetidos) ================= */
+/* jogo "do dono": criado na mão, com resultado, com escalação ou editado. O app nunca apaga nem muda esses */
+const meu=(c,m)=>!m.id.startsWith(c.id+"_")||m.status!=="agendado"||!!m.meu||Object.keys(m.stats||{}).length>0;
 function sobras(c,par){if(!c||c.format==="mata")return[];const legs=c.legs===2?2:1,G={},out=[];
  for(const m of compMatches(c.name))if(!m.fase){const k=[m.home,m.away].sort().join("|");(G[k]||(G[k]=[])).push(m)}
  for(const[k,l]of Object.entries(G)){if(par&&k!==par)continue;let n=l.length-legs;if(n<=0)continue;
-  const done=l.filter(m=>m.status!=="agendado"),open_=l.filter(m=>m.status==="agendado").sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  const done=l.filter(m=>m.status!=="agendado"),open_=l.filter(m=>!meu(c,m)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   const same=open_.filter(m=>done.some(d=>d.home===m.home)),rest=open_.filter(m=>!same.includes(m)).reverse();
   out.push(...[...same,...rest].slice(0,n))}
  return out}
 async function apaga(l){for(const m of l)await ref("matches",m.id).delete()}
+/* completa a tabela sozinho: tira repetidos, repõe o que falta e desvia das datas dos jogos do dono */
+async function organiza(c){if(!c||c.format==="mata")return 0;const tira=sobras(c);await apaga(tira);let n=tira.length;
+ const ms=compMatches(c.name).filter(m=>!m.fase&&!tira.some(x=>x.id===m.id)),busy=new Set(),mark=m=>{busy.add(m.date+m.home);busy.add(m.date+m.away)};
+ const livre=m=>{let d=m.date;while(busy.has(d+m.home)||busy.has(d+m.away))d=addDay(d,7);return d};
+ ms.filter(m=>meu(c,m)).forEach(mark);
+ for(const m of ms.filter(m=>!meu(c,m))){const d=livre(m);if(d!==m.date){await ref("matches",m.id).set(noId({...m,date:d}));n++}mark({...m,date:d})}
+ let k=0;for(const par of faltando(c,tira)){const m={...par,comp:c.name,fase:"",legs:1,status:"agendado",date:addDay(today(),1),time:ms.at(-1)?.time||"10:00",venue:"",notes:"",hs:0,as:0,ph:0,pa:0,sh:{},sa:{},stats:{}};m.date=livre(m);mark(m);await ref("matches",`${c.id}_x${Date.now().toString(36)}${k++}`).set(m);n++}
+ return n}
 const matchFormV5=F.match;
 F.match=id=>{matchFormV5(id);const form=$("#sheet form");if(!form||$("#sheet").hidden||!form.elements.home)return;const save=form.onsubmit;
- form.onsubmit=async e=>{const name=form.comp.value,fase=form.fase.value,par=[form.home.value,form.away.value].sort().join("|"),status=form.status.value;await save(e);
-  if(!$("#sheet").hidden||fase||status==="agendado")return;
-  try{const l=sobras(compDoc(name),par);if(l.length){await apaga(l);toast("Salvo ✔ O jogo agendado repetido saiu da tabela.");render()}}catch(x){toast(why(x))}}};
+ form.onsubmit=async e=>{const name=form.comp.value,fase=form.fase.value,h=form.home.value,a=form.away.value,date=form.date.value,antes=new Set(all("matches").map(m=>m.id));await save(e);
+  if(!$("#sheet").hidden)return;
+  try{const salvo=id?D.matches.get(id):all("matches").find(m=>!antes.has(m.id)&&m.home===h&&m.away===a&&m.date===date);
+   if(salvo&&!salvo.meu)await ref("matches",salvo.id).set(noId({...salvo,meu:true}));
+   const c=compDoc(name);if(!fase&&c&&await organiza(c))toast("Salvo ✔ Organizei o resto da tabela.");render()}catch(x){toast(why(x))}}};
 /* confrontos que faltam na liga ou nos grupos */
 function faltando(c,fora){const teams=(c.teams||[]).filter(t=>D.teams.has(t)),legs=c.legs===2?2:1,ms=compMatches(c.name).filter(m=>!m.fase&&!fora.some(x=>x.id===m.id)),out=[];
  for(let i=0;i<teams.length;i++)for(let j=i+1;j<teams.length;j++){let h=teams[i],a=teams[j];
@@ -483,9 +495,9 @@ function faltando(c,fora){const teams=(c.teams||[]).filter(t=>D.teams.has(t)),le
  return out}
 /* divide os jogos em rodadas em que nenhum time joga duas vezes */
 function emRodadas(list){const rest=[...list],out=[];while(rest.length){const used=new Set(),r=[];for(let i=0;i<rest.length;){const m=rest[i];if(used.has(m.home)||used.has(m.away)){i++;continue}used.add(m.home);used.add(m.away);r.push(m);rest.splice(i,1)}out.push(r)}return out}
-F.arrumar=compId=>{const c=D.comps.get(compId),tira=sobras(c),novos=faltando(c,tira),pend=compMatches(c.name).filter(m=>!m.fase&&m.status==="agendado"&&!tira.some(x=>x.id===m.id));
+F.arrumar=compId=>{const c=D.comps.get(compId),tira=sobras(c),novos=faltando(c,tira),pend=compMatches(c.name).filter(m=>!m.fase&&!meu(c,m)&&!tira.some(x=>x.id===m.id));
  const nome=m=>esc(tname(m.home))+" × "+esc(tname(m.away)),lista=(t,l)=>l.length?`<details><summary>${t}: ${l.length}</summary><p class="mut">${l.map(nome).join("<br>")}</p></details>`:`<p>${t}: nenhum</p>`;
- open("Arrumar tabela",`<div class="card">${lista("🧹 Repetidos que saem",tira)}${lista("➕ Confrontos que faltam",novos)}<p>📅 Jogos a remarcar: ${pend.length+novos.length}</p><p class="mut">Jogos com resultado não mudam.</p></div><label><input type="checkbox" name="re" style="display:inline;width:auto" checked> Remarcar os jogos que ainda não foram jogados</label>`+inp("date","Próxima rodada em",addDay(today(),1),'type="date" required')+inp("gap","Dias entre rodadas",7,'inputmode="numeric"')+inp("time","Hora","10:00",'type="time"'),
+ open("Arrumar tabela",`<div class="card">${lista("🧹 Repetidos que saem",tira)}${lista("➕ Confrontos que faltam",novos)}<p>📅 Jogos a remarcar: ${pend.length+novos.length}</p><p class="mut">Os jogos que você colocou, editou ou que têm resultado não mudam.</p></div><label><input type="checkbox" name="re" style="display:inline;width:auto" checked> Remarcar os jogos que ainda não foram jogados</label>`+inp("date","Próxima rodada em",addDay(today(),1),'type="date" required')+inp("gap","Dias entre rodadas",7,'inputmode="numeric"')+inp("time","Hora","10:00",'type="time"'),
  async f=>{const start=f.get("date"),gap=Math.max(1,int(f.get("gap"))),time=f.get("time"),re=!!f.get("re");
   if(re&&start<today()){toast("Escolha uma data de hoje em diante.");return false}
   const base={comp:c.name,fase:"",legs:1,status:"agendado",venue:"",notes:"",hs:0,as:0,ph:0,pa:0,sh:{},sa:{},stats:{}};
