@@ -473,7 +473,7 @@ function sobras(c,par){if(!c||c.format==="mata")return[];const legs=c.legs===2?2
 async function apaga(l){for(const m of l)await ref("matches",m.id).delete()}
 const primeira=c=>compMatches(c.name).map(m=>m.date).sort()[0];
 /* completa a tabela sozinho: tira repetidos, repõe o que falta e desvia das datas dos jogos do dono */
-async function organiza(c){if(!c||c.format==="mata")return 0;const tira=sobras(c);await apaga(tira);let n=tira.length;
+async function organiza(c){if(!c||c.format==="mata")return 0;await inclui(c);const tira=sobras(c);await apaga(tira);let n=tira.length;
  const ms=compMatches(c.name).filter(m=>!m.fase&&!tira.some(x=>x.id===m.id)),busy=new Set(),mark=m=>{busy.add(m.date+m.home);busy.add(m.date+m.away)};
  const livre=m=>{let d=m.date;while(busy.has(d+m.home)||busy.has(d+m.away))d=addDay(d,7);return d};
  ms.filter(m=>meu(c,m)).forEach(mark);
@@ -488,7 +488,10 @@ F.match=id=>{matchFormV5(id);const form=$("#sheet form");if(!form||$("#sheet").h
    if(salvo&&!salvo.meu)await ref("matches",salvo.id).set(noId({...salvo,meu:true}));
    const c=compDoc(name);if(!fase&&c&&await organiza(c))toast("Salvo ✔ Organizei o resto da tabela.");render()}catch(x){toast(why(x))}}};
 /* confrontos que faltam na liga ou nos grupos */
-function faltando(c,fora){const teams=(c.teams||[]).filter(t=>D.teams.has(t)),legs=c.legs===2?2:1,ms=compMatches(c.name).filter(m=>!m.fase&&!fora.some(x=>x.id===m.id)),out=[];
+function participantes(c){const t=new Set(c.teams||[]);if((c.format||"liga")==="liga")for(const m of compMatches(c.name))if(!m.fase){t.add(m.home);t.add(m.away)}return[...t].filter(x=>D.teams.has(x))}
+/* na liga, time que tem jogo no campeonato passa a ser participante */
+async function inclui(c){const teams=participantes(c);if((c.format||"liga")==="liga"&&teams.some(t=>!(c.teams||[]).includes(t)))await ref("comps",c.id).set(noId({...c,teams}))}
+function faltando(c,fora){const teams=participantes(c),legs=c.legs===2?2:1,ms=compMatches(c.name).filter(m=>!m.fase&&!fora.some(x=>x.id===m.id)),out=[];
  for(let i=0;i<teams.length;i++)for(let j=i+1;j<teams.length;j++){let h=teams[i],a=teams[j];
   if(c.format==="grupos"&&(!c.groups?.[h]||c.groups[h]!==c.groups[a]))continue;
   const l=ms.filter(m=>(m.home===h&&m.away===a)||(m.home===a&&m.away===h));
@@ -502,7 +505,7 @@ F.arrumar=compId=>{const c=D.comps.get(compId),tira=sobras(c),novos=faltando(c,t
  async f=>{const start=f.get("date"),gap=Math.max(1,int(f.get("gap"))),time=f.get("time"),re=!!f.get("re");
   const base={comp:c.name,fase:"",legs:1,status:"agendado",venue:"",notes:"",hs:0,as:0,ph:0,pa:0,sh:{},sa:{},stats:{}};
   const todos=[...(re?pend:[]),...novos.map((m,i)=>({...base,...m,id:`${compId}_x${Date.now().toString(36)}${i}`}))];
-  await apaga(tira);let r=0;const busy=new Set();compMatches(c.name).filter(m=>meu(c,m)).forEach(m=>{busy.add(m.date+m.home);busy.add(m.date+m.away)});
+  await inclui(c);await apaga(tira);let r=0;const busy=new Set();compMatches(c.name).filter(m=>meu(c,m)).forEach(m=>{busy.add(m.date+m.home);busy.add(m.date+m.away)});
   for(const rodada of emRodadas(todos)){for(const m of rodada){let d=addDay(start,r*gap);while(busy.has(d+m.home)||busy.has(d+m.away))d=addDay(d,gap);busy.add(d+m.home);busy.add(d+m.away);await ref("matches",m.id).set(noId({...m,date:d,time}))}r++}
   season="all";toast("Tabela arrumada ✔");render()})};
 const ligaV5=V.liga;
