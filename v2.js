@@ -527,11 +527,11 @@ header,.top{background-image:linear-gradient(135deg,#0b5d3f,#128a5c)}
 .ev .mn{text-align:center;font-weight:800;font-size:12px;background:var(--chip);border-radius:12px;padding:4px 0}
 .ev .l,.ev .r{display:flex;align-items:center;gap:8px;min-width:0}.ev .l{flex-direction:row-reverse;text-align:right}.ev .tx{min-width:0;overflow-wrap:anywhere;line-height:1.25}.ev .ic{width:22px;height:22px}
 .sep{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:12px;font-weight:700;margin:8px 0}.sep:before,.sep:after{content:"";flex:1;border-top:1px solid var(--line)}
-.wide{margin:0 -10px}
+.wide{margin:0 -10px}.wide .field{aspect-ratio:10/22;border-radius:0}
 .field{background:repeating-linear-gradient(180deg,#ffffff0d 0 6.25%,transparent 6.25% 12.5%),var(--pitch);max-width:600px;aspect-ratio:10/18.5}
-.field .pl{width:76px;font-size:11.5px;font-weight:600;transform:translate(-50%,-28px)}.field .pl .av{width:50px;height:50px;border:2px solid #fff;background-color:#fff;color:#333}
-.field .pl .rt{margin-top:-9px;min-width:30px;font-size:12px;box-shadow:0 1px 3px #0006}
-.bd{position:relative;display:inline-block}.bd b{position:absolute;display:flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;background:#fff;color:#111;font-size:10px;text-shadow:none;box-shadow:0 1px 3px #0006}.bd b .ic{width:15px;height:15px;vertical-align:0}
+.field .pl{width:68px;font-size:11px;font-weight:600;transform:translate(-50%,-22px)}.field .pl .av{width:36px;height:36px;border:2px solid #fff;background-color:#fff;color:#333}
+.field .pl .rt{margin-top:-6px;min-width:26px;font-size:11px;box-shadow:0 1px 3px #0006}
+.bd{position:relative;display:inline-block}.bd b{position:absolute;display:flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:#fff;color:#111;font-size:10px;text-shadow:none;box-shadow:0 1px 3px #0006}.bd b .ic{width:12px;height:12px;vertical-align:0}
 .bd b small{position:absolute;right:-4px;bottom:-4px;font-size:9px;background:#111;color:#fff;border-radius:6px;padding:0 3px}
 .sb{display:flex;gap:6px;margin:4px 0 14px}.sb span{flex:1;height:8px;border-radius:6px;background:var(--chip);overflow:hidden;display:flex}.sb span:first-child{justify-content:flex-end}.sb i{display:block;height:100%;border-radius:6px}
 .evrow{background:var(--card);border-radius:14px;padding:10px;margin-bottom:8px}.evrow .g{display:grid;grid-template-columns:70px 1fr;gap:8px}
@@ -563,7 +563,7 @@ const ladoDoGol=(m,e)=>e.type==="contra"?(e.t===m.home?m.away:m.home):e.t;
 function icones(x,ev,pid){const out=[],n=(k,q)=>{if(q>0)out.push([k,q])},pens=ev.filter(e=>e.type==="pen"&&e.p===pid).length;
  n("gol",x.g-pens);n("pen",Math.min(pens,x.g));n("contra",x.og);n("ast",x.a);n("yc",x.yc);n("rc",x.rc);n("perdeu",ev.filter(e=>e.type==="perdeu"&&e.p===pid).length);n("defpen",ev.filter(e=>e.type==="defpen"&&e.p===pid).length);
  if(ev.some(e=>e.type==="sub"&&(e.p===pid||e.p2===pid))||x.sub)out.push(["sub",1]);return out}
-const POSB=["top:-4px;right:-8px","top:-4px;left:-8px","top:16px;right:-12px","top:16px;left:-12px","top:32px;right:-9px","top:32px;left:-9px"];
+const POSB=["top:-5px;right:-8px","top:-5px;left:-8px","top:11px;right:-12px","top:11px;left:-12px","top:27px;right:-9px","top:27px;left:-9px"];
 function ficha(x,key,ev,l,t){const ic=icones(x,ev,x.p.id).slice(0,6);
  return `<a class="pl" href="#jogador-${esc(x.p.id)}" style="left:${l}%;top:${t}%"><span class="bd">${pav(x.p)}${ic.map(([k,q],i)=>`<b style="${POSB[i]}">${ICO[k]}${q>1?`<small>${q}</small>`:""}</b>`).join("")}${x.star?`<b style="bottom:2px;left:-10px">${ICO.craque}</b>`:""}</span>${x.r?rt(x.r):""}<span>${int(x.p.num)||""} ${esc(curto(x.p.id))}</span></a>`}
 const ladoStats=(m,t,best)=>Object.entries(m.stats||{}).filter(([i,s])=>s.t===t&&D.players.has(i)).map(([i,s])=>({p:{...D.players.get(i),teamId:t},r:num(s.r),g:int(s.g),a:int(s.a),yc:int(s.yc),rc:int(s.rc),og:int(s.og),sub:!!s.sub,star:i===best}));
@@ -571,7 +571,7 @@ const media=l=>{const v=l.filter(x=>x.r);return v.length?Math.round(v.reduce((s,
 
 /* só na tela: afasta jogadores que ficariam um em cima do outro */
 function separa(l){const d=l.map(([x,k])=>{const[a,b]=scr(k,x.x,x.y);return{x,k,l:a,t:b}});
- for(let n=0;n<30;n++)for(let i=0;i<d.length;i++)for(let j=i+1;j<d.length;j++){const p=d[i],q=d[j];if(Math.abs(p.l-q.l)<18&&Math.abs(p.t-q.t)<11){const s=p.l<=q.l?-1:1;p.l=Math.min(90,Math.max(10,p.l+s*1.5));q.l=Math.min(90,Math.max(10,q.l-s*1.5))}}
+ for(let n=0;n<30;n++)for(let i=0;i<d.length;i++)for(let j=i+1;j<d.length;j++){const p=d[i],q=d[j];if(Math.abs(p.l-q.l)<17&&Math.abs(p.t-q.t)<8.5){const s=p.l<=q.l?-1:1;p.l=Math.min(90,Math.max(10,p.l+s*1.5));q.l=Math.min(90,Math.max(10,q.l-s*1.5))}}
  return d}
 function campoHtml(m,H,A,ev){if(!H.length&&!A.length)return empty("Escalação ainda não informada."+(canEdit()?" Use ✏️ Editar para marcar quem jogou.":""));
  const h=sidePos(m,H,"h"),a=sidePos(m,A,"a"),bench=[...h.bench,...a.bench];
