@@ -511,3 +511,163 @@ F.arrumar=compId=>{const c=D.comps.get(compId),tira=sobras(c),novos=faltando(c,t
 const ligaV5=V.liga;
 V.liga=id=>{let html=ligaV5(id);const c=id==="ver"&&canEdit()&&compDoc(comp);if(!c||c.format==="mata"||!compMatches(c.name).length)return html;const n=sobras(c).length,f=faltando(c,sobras(c)).length;
  return html.replace('<button class="btn" data-edit="org"',`<button class="btn ${n||f?"del":"sec"}" data-edit="arrumar" data-id="${esc(c.id)}" style="width:100%;margin-bottom:10px">🧹 Arrumar tabela${n?" · "+n+" repetido(s)":""}${f?" · "+f+" faltando":""}</button><button class="btn" data-edit="org"`)};
+
+/* ================= tela de jogo nova: linha do tempo, ícones, campo grande ================= */
+document.head.insertAdjacentHTML("beforeend",`<style>
+.card{box-shadow:0 1px 3px #0000000f,0 6px 18px #0000000a;border-radius:18px}
+.btn{box-shadow:0 2px 8px #0000001f}.btn:active,.chip:active,.match:active{transform:scale(.98)}
+header,.top{background-image:linear-gradient(135deg,#0b5d3f,#128a5c)}
+@keyframes sobe{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.hx{border-radius:20px;color:#fff;padding:14px 10px;margin-bottom:10px;background:radial-gradient(at 0 0,var(--c1) 0,transparent 60%),radial-gradient(at 100% 0,var(--c2) 0,transparent 60%),#14171c;animation:sobe .25s}
+.hx .mut{color:#ffffffb0}.hx .hero .av{width:72px;height:72px;background-color:#fff2}.hx .sc{font-size:46px;font-weight:900;letter-spacing:1px;white-space:nowrap}
+.pill{display:inline-block;background:#ffffff1f;border-radius:20px;padding:4px 12px;font-size:12px;font-weight:600}
+.gs{display:grid;grid-template-columns:1fr 24px 1fr;gap:6px;font-size:13px;margin-top:10px;color:#ffffffcc}.gs>div:first-child{text-align:right}
+.ic{display:inline-block;vertical-align:-3px;width:16px;height:16px;flex:none}
+.ev{display:grid;grid-template-columns:1fr 46px 1fr;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line)}
+.ev .mn{text-align:center;font-weight:800;font-size:12px;background:var(--chip);border-radius:12px;padding:4px 0}
+.ev .l,.ev .r{display:flex;align-items:center;gap:8px;min-width:0}.ev .l{flex-direction:row-reverse;text-align:right}.ev .tx{min-width:0;overflow-wrap:anywhere;line-height:1.25}.ev .ic{width:22px;height:22px}
+.sep{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:12px;font-weight:700;margin:8px 0}.sep:before,.sep:after{content:"";flex:1;border-top:1px solid var(--line)}
+.wide{margin:0 -10px}
+.field{background:repeating-linear-gradient(180deg,#ffffff0d 0 6.25%,transparent 6.25% 12.5%),var(--pitch);max-width:600px;aspect-ratio:10/18.5}
+.field .pl{width:76px;font-size:11.5px;font-weight:600;transform:translate(-50%,-28px)}.field .pl .av{width:50px;height:50px;border:2px solid #fff;background-color:#fff;color:#333}
+.field .pl .rt{margin-top:-9px;min-width:30px;font-size:12px;box-shadow:0 1px 3px #0006}
+.bd{position:relative;display:inline-block}.bd b{position:absolute;display:flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;background:#fff;color:#111;font-size:10px;text-shadow:none;box-shadow:0 1px 3px #0006}.bd b .ic{width:15px;height:15px;vertical-align:0}
+.bd b small{position:absolute;right:-4px;bottom:-4px;font-size:9px;background:#111;color:#fff;border-radius:6px;padding:0 3px}
+.sb{display:flex;gap:6px;margin:4px 0 14px}.sb span{flex:1;height:8px;border-radius:6px;background:var(--chip);overflow:hidden;display:flex}.sb span:first-child{justify-content:flex-end}.sb i{display:block;height:100%;border-radius:6px}
+.evrow{background:var(--card);border-radius:14px;padding:10px;margin-bottom:8px}.evrow .g{display:grid;grid-template-columns:70px 1fr;gap:8px}
+</style>`);
+const svg=b=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${b}</svg>`;
+const bola=(c,extra="")=>svg(`<circle cx="12" cy="12" r="10.5" fill="#fff" stroke="${c}" stroke-width="2.4"/><path d="M12 7.2l4.4 3.2-1.7 5.2H9.3l-1.7-5.2z" fill="${c}"/><path d="M12 7.2V2.5M16.4 10.4l4.5-1.6M14.7 15.6l2.9 4M9.3 15.6l-2.9 4M7.6 10.4 3.1 8.8" stroke="${c}" stroke-width="1.6"/>${extra}`);
+const letra=(t,c)=>`<rect x="11" y="11" width="13" height="13" rx="4" fill="${c}"/><text x="17.5" y="21" font-size="11" font-weight="900" text-anchor="middle" fill="#fff">${t}</text>`;
+const carta=c=>svg(`<rect x="6" y="3" width="12" height="18" rx="2.5" fill="${c}"/>`);
+const ICO={gol:bola("#14a83b"),pen:bola("#14a83b",letra("P","#14a83b")),falta:bola("#14a83b",letra("F","#14a83b")),contra:bola("#d23a2e"),
+ perdeu:bola("#d23a2e",letra("✕","#d23a2e")),defpen:svg('<path d="M6 21v-6l-3-5 2.5-1L8 12V4h2.4v7h1V3h2.4v8h1V4h2.4v9h1V7H20v10l-3 4z" fill="#3a50e0"/>'),
+ ast:svg('<path d="M3 6h7l3 5 7 2.5c1.6.6 1.6 4.5 0 4.5H3z" fill="#3a50e0"/><path d="M5 18v3M10 18v3M15 18v3M19 18v3" stroke="#3a50e0" stroke-width="2"/>'),
+ yc:carta("#f2b705"),rc:carta("#d23a2e"),
+ sub:svg('<path d="M3 9h11V5l8 6H3z" fill="#14a83b"/><path d="M21 15H10v4l-8-6h19z" fill="#d23a2e"/>'),
+ defesa:svg('<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.500-2-8-6-8-11V5z" fill="#0795b0"/><path d="M8 12l3 3 5-6" stroke="#fff" stroke-width="2.4" fill="none"/>'),
+ chance:svg('<path d="M13 2 4 14h6l-1 8 10-13h-6z" fill="#e8740c"/>'),
+ trave:svg('<path d="M3 22V4h18v18" stroke="#8a93a0" stroke-width="2.6" fill="none"/><circle cx="17" cy="8" r="4" fill="#e8740c"/>'),
+ lesao:svg('<rect x="3" y="3" width="18" height="18" rx="5" fill="#d23a2e"/><path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="3"/>'),
+ coment:svg('<path d="M3 4h18v13H10l-5 4v-4H3z" fill="#8a93a0"/>'),
+ craque:svg('<circle cx="12" cy="12" r="12" fill="#3a50e0"/><path d="M12 4.500l2.200 4.700 5.100.600-3.800 3.500 1 5.100-4.500-2.600-4.500 2.600 1-5.100-3.800-3.500 5.100-.600z" fill="#fff"/>')};
+const TIPOS={gol:"Gol",pen:"Gol de pênalti",falta:"Gol de falta",contra:"Gol contra",perdeu:"Pênalti perdido",defpen:"Pênalti defendido",yc:"Cartão amarelo",rc:"Cartão vermelho",sub:"Substituição",defesa:"Grande defesa",chance:"Chance perigosa",trave:"Bola na trave",lesao:"Lesão",coment:"Comentário"};
+const GOLS=["gol","pen","falta"];
+const evDoc=id=>D.selections.get("ev_"+id)||{};
+const minuto=e=>{const s=String(e.m??"").split("+");return s[0]===""?999:int(s[0])+(int(s[1])||0)/100};
+const lances=id=>[...(evDoc(id).list||[])].sort((a,b)=>minuto(a)-minuto(b));
+const quem=i=>D.players.get(i)?.name||"";
+const curto=i=>{const n=quem(i).split(" ");return n.length>1?n[0][0]+". "+n.at(-1):n[0]};
+const ladoDoGol=(m,e)=>e.type==="contra"?(e.t===m.home?m.away:m.home):e.t;
+
+function icones(x,ev,pid){const out=[],n=(k,q)=>{if(q>0)out.push([k,q])},pens=ev.filter(e=>e.type==="pen"&&e.p===pid).length;
+ n("gol",x.g-pens);n("pen",Math.min(pens,x.g));n("contra",x.og);n("ast",x.a);n("yc",x.yc);n("rc",x.rc);n("perdeu",ev.filter(e=>e.type==="perdeu"&&e.p===pid).length);n("defpen",ev.filter(e=>e.type==="defpen"&&e.p===pid).length);
+ if(ev.some(e=>e.type==="sub"&&(e.p===pid||e.p2===pid))||x.sub)out.push(["sub",1]);return out}
+const POSB=["top:-4px;right:-8px","top:-4px;left:-8px","top:16px;right:-12px","top:16px;left:-12px","top:32px;right:-9px","top:32px;left:-9px"];
+function ficha(x,key,ev,l,t){const ic=icones(x,ev,x.p.id).slice(0,6);
+ return `<a class="pl" href="#jogador-${esc(x.p.id)}" style="left:${l}%;top:${t}%"><span class="bd">${pav(x.p)}${ic.map(([k,q],i)=>`<b style="${POSB[i]}">${ICO[k]}${q>1?`<small>${q}</small>`:""}</b>`).join("")}${x.star?`<b style="bottom:2px;left:-10px">${ICO.craque}</b>`:""}</span>${x.r?rt(x.r):""}<span>${int(x.p.num)||""} ${esc(curto(x.p.id))}</span></a>`}
+const ladoStats=(m,t,best)=>Object.entries(m.stats||{}).filter(([i,s])=>s.t===t&&D.players.has(i)).map(([i,s])=>({p:{...D.players.get(i),teamId:t},r:num(s.r),g:int(s.g),a:int(s.a),yc:int(s.yc),rc:int(s.rc),og:int(s.og),sub:!!s.sub,star:i===best}));
+const media=l=>{const v=l.filter(x=>x.r);return v.length?Math.round(v.reduce((s,x)=>s+x.r,0)/v.length*100)/100:0};
+
+/* só na tela: afasta jogadores que ficariam um em cima do outro */
+function separa(l){const d=l.map(([x,k])=>{const[a,b]=scr(k,x.x,x.y);return{x,k,l:a,t:b}});
+ for(let n=0;n<30;n++)for(let i=0;i<d.length;i++)for(let j=i+1;j<d.length;j++){const p=d[i],q=d[j];if(Math.abs(p.l-q.l)<18&&Math.abs(p.t-q.t)<11){const s=p.l<=q.l?-1:1;p.l=Math.min(90,Math.max(10,p.l+s*1.5));q.l=Math.min(90,Math.max(10,q.l-s*1.5))}}
+ return d}
+function campoHtml(m,H,A,ev){if(!H.length&&!A.length)return empty("Escalação ainda não informada."+(canEdit()?" Use ✏️ Editar para marcar quem jogou.":""));
+ const h=sidePos(m,H,"h"),a=sidePos(m,A,"a"),bench=[...h.bench,...a.bench];
+ const label=(t,s,l)=>`<div class="card row" style="margin:8px 0">${av(D.teams.get(t),true)}<div class="grow"><b>${esc(tname(t))}</b><div class="mut">${esc(s.f)}${coachOf(t,m.date)&&D.coaches.get(coachOf(t,m.date))?" · "+esc(D.coaches.get(coachOf(t,m.date)).name):""}</div></div>${rt(media(l))}</div>`;
+ return (canEdit()?`<button class="btn" data-edit="lineup" data-id="${esc(m.id)}" style="width:100%">📋 Ajustar formações</button>`:"")+label(m.home,h,H)+`<div class="wide"><div class="field">${marks()}${separa([...h.on.map(x=>[x,"h"]),...a.on.map(x=>[x,"a"])]).map(d=>ficha(d.x,d.k,ev,d.l,d.t)).join("")}</div></div>`+label(m.away,a,A)+(bench.length?`<div class="card"><h3>Banco</h3>${bench.map(x=>prow(x.p,`<span>${icones(x,ev,x.p.id).map(i=>ICO[i[0]]).join("")}</span> ${rt(x.r)}`,tname(m.stats[x.p.id].t))).join("")}</div>`:"")}
+
+function linhaTempo(m,ev){const mins=compDoc(m.comp)?.mins||90,half=mins/2;let h=0,a=0,ht=null;const rows=[];
+ for(const e of ev){if(ht===null&&minuto(e)<999&&minuto(e)>=half+1){ht=[h,a];rows.push(`<div class="sep">Intervalo ${h} – ${a}</div>`)}
+  const gol=GOLS.includes(e.type)||e.type==="contra";if(gol)ladoDoGol(m,e)===m.home?h++:a++;
+  const main=e.type==="sub"?`<b>${esc(quem(e.p2)||"?")}</b><div class="mut">saiu ${esc(quem(e.p)||"?")}</div>`:`<b>${esc(quem(e.p)||e.txt||TIPOS[e.type])}</b>${gol?` <span class="pill" style="background:var(--chip)">${h}–${a}</span>`:""}<div class="mut">${e.p2&&GOLS.includes(e.type)?"Assist.: "+esc(quem(e.p2)):esc(TIPOS[e.type])}${e.txt&&e.p?" · "+esc(e.txt):""}</div>`;
+  const cell=`${ICO[e.type]}<div class="tx">${main}</div>`,home=e.t===m.home;
+  rows.push(`<div class="ev"><div class="l">${home?cell:""}</div><div class="mn">${e.m?esc(e.m)+"'":"–"}</div><div class="r">${home?"":cell}</div></div>`)}
+ return rows.join("")+(m.status==="encerrado"?`<div class="sep">Fim ${score(m).join(" – ")}</div>`:"")}
+/* gráfico de pressão desenhado só com os lances registrados */
+function fluxo(m,ev){const peso={gol:3,pen:3,falta:3,contra:2,perdeu:2.500,trave:2.200,chance:1.800,defpen:2},l=ev.filter(e=>minuto(e)<999&&(peso[e.type]||e.type==="defesa"));if(l.length<2)return "";
+ const mins=Math.max(compDoc(m.comp)?.mins||90,...l.map(minuto)),N=60,v=Array(N).fill(0);
+ for(const e of l){let t=GOLS.includes(e.type)||e.type==="contra"?ladoDoGol(m,e):e.t,w=peso[e.type]||1.800;if(e.type==="defesa"||e.type==="defpen")t=t===m.home?m.away:m.home;const s=t===m.home?1:-1,c=minuto(e)/mins*(N-1);for(let i=0;i<N;i++)v[i]+=s*w*Math.exp(-((i-c)**2)/5)}
+ const max=Math.max(...v.map(Math.abs),1),path=sign=>"M0 50 "+v.map((x,i)=>`L${(i/(N-1)*300).toFixed(1)} ${(50-Math.max(0,x*sign)*sign/max*44).toFixed(1)}`).join(" ")+" L300 50Z";
+ return `<div class="card"><h3>Fluxo da partida</h3><div class="row mut"><span class="grow">▲ ${esc(tname(m.home))}</span></div><svg viewBox="0 0 300 100" width="100%" role="img" aria-label="Pressão ao longo do jogo"><rect width="300" height="50" fill="#14a83b" opacity=".13"/><rect y="50" width="300" height="50" fill="#3a50e0" opacity=".13"/><path d="${path(1)}" fill="#14a83b"/><path d="${path(-1)}" fill="#3a50e0"/><line x1="150" x2="150" y1="0" y2="100" stroke="var(--card)" stroke-width="3"/></svg><div class="mut">▼ ${esc(tname(m.away))} · feito com os lances registrados</div></div>`}
+function manchete(m,ev){if(m.status!=="encerrado")return "";const[h,a]=score(m).map(Number),d=h-a,venc=tname(d>0?m.home:m.away),per=tname(d>0?m.away:m.home);
+ if(!d)return h+a>=6?`Chuva de gols e ninguém ganhou: ${h} a ${a}`:h?`Tudo igual: ${h} a ${a}`:"Zero a zero: defesas levaram a melhor";
+ let ph=0,pa=0,atras=false;for(const e of ev)if(GOLS.includes(e.type)||e.type==="contra"){ladoDoGol(m,e)===m.home?ph++:pa++;if((d>0&&ph<pa)||(d<0&&pa<ph))atras=true}
+ return atras?`Virada! ${venc} sai atrás e vence o ${per}`:Math.abs(d)>=4?`Atropelo: ${venc} goleia o ${per}`:Math.abs(d)===1?`No detalhe, ${venc} bate o ${per}`:`${venc} vence o ${per}`}
+
+V.jogo=id=>{const m=D.matches.get(id);if(!m)return empty("Jogo não encontrado.");const[h,a]=score(m),best=motm(m),ev=lances(id),H=ladoStats(m,m.home,best),A=ladoStats(m,m.away,best);
+ if(!["det","form","notas","h2h"].includes(tab))tab="det";
+ const cor=t=>/^#[0-9a-f]{6}$/i.test(D.teams.get(t)?.color||"")?D.teams.get(t).color+"aa":"#0b5d3faa";
+ const th=t=>`<a href="#time-${esc(t)}">${av(D.teams.get(t),true)}<span>${esc(tname(t))}</span></a>`;
+ const autores=t=>{const l=ev.filter(e=>(GOLS.includes(e.type)||e.type==="contra")&&ladoDoGol(m,e)===t);
+  if(l.length&&l.length===Number(t===m.home?h:a))return l.map(e=>`${esc(curto(e.p)||"Gol")}${e.m?" "+esc(e.m)+"'":""}${e.type==="pen"?" (P)":e.type==="contra"?" (GC)":""}`).join("<br>");
+  return (t===m.home?H:A).filter(x=>x.g).map(x=>esc(curto(x.p.id))+(x.g>1?" ×"+x.g:"")).join("<br>")};
+ const gh=autores(m.home),ga=autores(m.away),vid=/^https:\/\//.test(evDoc(id).video||"")?evDoc(id).video:"";
+ const head=`<div class="hx" style="--c1:${cor(m.home)};--c2:${cor(m.away)}"><div style="text-align:center;margin-bottom:10px"><span class="pill">${br(m.date)}${m.time?" · "+esc(m.time):""}</span><div class="mut" style="margin-top:4px">${esc(m.comp||"Amistoso")}${m.fase?" · "+esc(m.fase):""}${m.venue?" · 📍 "+esc(m.venue):""}</div></div><div class="hero">${th(m.home)}<div><div class="sc">${m.status==="agendado"?"×":h+" - "+a}</div><div class="mut">${m.status==="encerrado"?"Encerrado":m.status==="ao vivo"?'<b class="live">● Ao vivo</b>':"Agendado"}${m.ph||m.pa?`<br>pên. ${int(m.ph)}–${int(m.pa)}`:""}</div></div>${th(m.away)}</div>${gh||ga?`<div class="gs"><div>${gh}</div><div>${ICO.gol}</div><div>${ga}</div></div>`:""}</div>`;
+ const actions=(canEdit()?`<button class="btn" data-edit="lances" data-id="${esc(id)}" style="width:100%;margin-bottom:8px">⏱️ Linha do tempo: gols, cartões, minutos</button>`:"")+`<div class="f2" style="margin-bottom:10px"><button class="btn sec" data-share="${esc(id)}">📸 Imagem do placar</button>${vid?`<a class="btn sec" style="text-align:center" href="${esc(vid)}" target="_blank" rel="noopener">▶️ Melhores momentos</a>`:`<button class="btn sec" data-sharelink="${esc(id)}">🔗 Enviar link do jogo</button>`}</div>`;
+ let body="";
+ if(tab==="det"){const t=manchete(m,ev),st=MSTAT.filter(([k])=>m.sh?.[k]!=null||m.sa?.[k]!=null).map(([k,l])=>{const x=num(m.sh?.[k]),y=num(m.sa?.[k]),tot=x+y||1;return `<div class="row"><b>${x}</b><span class="grow mut" style="text-align:center">${l}</span><b>${y}</b></div><div class="sb"><span><i style="width:${x/tot*100}%;background:#14a83b"></i></span><span><i style="width:${y/tot*100}%;background:#3a50e0"></i></span></div>`}).join("");
+  const semTempo=[...H,...A].filter(x=>x.g||x.a||x.yc||x.rc||x.og).map(x=>prow(x.p,`<span>${icones(x,ev,x.p.id).map(([k,q])=>ICO[k].repeat(Math.min(q,6))).join("")}</span>`,tname(m.stats[x.p.id].t))).join("");
+  body=(t?`<div class="card"><b style="font-size:17px">📰 ${esc(t)}</b></div>`:"")+fluxo(m,ev)+(ev.length?`<div class="card"><h3>Acontecimentos</h3>${linhaTempo(m,ev)}</div>`:semTempo?`<div class="card"><h3>Lances</h3>${semTempo}</div>`:"")+(best?`<div class="card"><h3>⭐ Craque do jogo</h3>${prow(D.players.get(best),rt(num(m.stats[best].r)))}</div>`:"")+(st?`<div class="card"><h3>Estatísticas</h3>${st}</div>`:"")+(m.notes?`<div class="card">${esc(m.notes)}</div>`:"")||empty("Sem detalhes ainda.")}
+ else if(tab==="form")body=campoHtml(m,H,A,ev);
+ else if(tab==="notas"){const l=[...H,...A].filter(x=>x.r).sort((x,y)=>y.r-x.r);body=l.length?`<div class="card">${l.map(x=>prow(x.p,rt(x.r),tname(m.stats[x.p.id].t))).join("")}</div>`:empty("Ainda não há notas neste jogo.")}
+ else{const l=matches().filter(x=>x.id!==id&&x.status==="encerrado"&&[x.home,x.away].includes(m.home)&&[x.home,x.away].includes(m.away));let w=0,e=0,d=0;
+  l.forEach(x=>{const f=x.home===m.home?int(x.hs)-int(x.as):int(x.as)-int(x.hs);f>0?w++:f<0?d++:e++});
+  body=`<div class="card stats"><div><b>${w}</b><span class="mut">${esc(tname(m.home))}</span></div><div><b>${e}</b><span class="mut">Empates</span></div><div><b>${d}</b><span class="mut">${esc(tname(m.away))}</span></div></div>${l.length?`<div class="card">${l.reverse().map(mrow).join("")}</div>`:""}`}
+ return editBar("match",id)+head+voteCard(m)+actions+chips([["det","Detalhes"],["form","Formações"],["notas","Notas"],["h2h","Confronto"]],tab,"tab")+body};
+
+/* ---------- editor da linha do tempo ---------- */
+function montaDosDados(m){const out=[],st=Object.entries(m.stats||{});
+ for(const t of[m.home,m.away]){const gols=[],ast=[];for(const[i,s]of st)if(s.t===t){for(let k=0;k<int(s.g);k++)gols.push(i);for(let k=0;k<int(s.a);k++)ast.push(i)}
+  const contra=st.filter(([,s])=>s.t!==t).reduce((n,[,s])=>n+int(s.og),0);
+  if(m.status!=="agendado")for(let k=gols.length+contra;k<int(t===m.home?m.hs:m.as);k++)gols.push("");
+  for(const p of gols){const j=ast.findIndex(x=>x!==p);out.push({m:"",type:"gol",t,p,p2:j>=0?ast.splice(j,1)[0]:""})}}
+ for(const[i,s]of st){for(const[k,type]of[["og","contra"],["yc","yc"],["rc","rc"]])for(let n=0;n<int(s[k]);n++)out.push({m:"",type,t:s.t,p:i,p2:""})}
+ return out}
+function notaAuto(m,pid,s,ev){const meu_=s.t===m.home?int(m.hs):int(m.as),dele=s.t===m.home?int(m.as):int(m.hs),p=D.players.get(pid),c=k=>ev.filter(e=>e.type===k&&e.p===pid).length;
+ let r=6.5+int(s.g)*1+int(s.a)*.6-int(s.og)*1-int(s.yc)*.3-int(s.rc)*1.500-c("perdeu")*.8+c("defpen")*1.200+c("defesa")*.35+c("trave")*.1+(meu_>dele?.4:meu_<dele?-.3:0);
+ if(!dele&&p&&["GOL","ZAG","LD","LE"].includes(p.pos))r+=.6;if(p?.pos==="GOL")r-=Math.max(0,dele-2)*.2;return Math.round(Math.min(10,Math.max(3,r))*10)/10}
+F.lances=id=>{const m=D.matches.get(id);if(!m)return;const doc=evDoc(id);let list=(doc.list?.length?lances(id):montaDosDados(m)).map(e=>({...e}));
+ const elenco=t=>{const ids=new Set(Object.entries(m.stats||{}).filter(([,s])=>s.t===t).map(([i])=>i));rosterOn(t,m.date).forEach(p=>{if(!m.stats?.[p.id])ids.add(p.id)});list.forEach(e=>{if(e.t===t){if(e.p)ids.add(e.p);if(e.p2)ids.add(e.p2)}});return[...ids].filter(i=>D.players.has(i))};
+ const times=()=>[m.home,m.away];
+ const opts=(val,only,vazio)=>`<option value="">${vazio}</option>`+times().filter(t=>!only||t===only).map(t=>`<optgroup label="${esc(tname(t))}">${elenco(t).map(i=>`<option value="${esc(t)}|${esc(i)}"${val===t+"|"+i?" selected":""}>${esc(quem(i))}</option>`).join("")}</optgroup>`).join("");
+ const row=(e,i)=>{const sub=e.type==="sub",assist=GOLS.includes(e.type);
+  return `<div class="evrow" data-i="${i}"><div class="row" style="margin-bottom:6px">${ICO[e.type]}<b class="grow">${TIPOS[e.type]}</b><button type="button" class="chip" data-del="${i}">Apagar</button></div><div class="g"><label>Minuto<input data-f="m" inputmode="numeric" value="${esc(e.m||"")}" placeholder="12"></label><label>Tipo<select data-f="type">${Object.entries(TIPOS).map(([k,l])=>`<option value="${k}"${k===e.type?" selected":""}>${l}</option>`).join("")}</select></label></div><label>Time<select data-f="t">${times().map(t=>`<option value="${esc(t)}"${t===e.t?" selected":""}>${esc(tname(t))}</option>`).join("")}</select></label><label>${sub?"Saiu":e.type==="contra"?"Quem fez contra (time dele acima)":"Jogador"}<select data-f="p">${opts(e.p?e.t+"|"+e.p:"",e.t,"Sem nome")}</select></label>${sub||assist?`<label>${sub?"Entrou":"Assistência"}<select data-f="p2">${opts(e.p2?e.t+"|"+e.p2:"",e.t,"Ninguém")}</select></label>`:""}<label>Detalhe (opcional)<input data-f="txt" value="${esc(e.txt||"")}"></label></div>`};
+ const quick=["gol","pen","contra","yc","rc","sub","defesa","chance","trave","perdeu"];
+ const form=open("Linha do tempo",`<p class="mut" style="margin-bottom:8px">Toque no lance para adicionar. Depois escolha o minuto e o jogador.</p><div id="evl">${list.map(row).join("")}</div><div class="card"><div class="tabs" style="flex-wrap:wrap">${quick.map(k=>`<button type="button" class="chip" data-add="${k}">${ICO[k]} ${TIPOS[k]}</button>`).join("")}</div></div>${sel("status","Situação",[["agendado","Agendado"],["ao vivo","● Ao vivo"],["encerrado","Encerrado"]],m.status==="agendado"&&m.date<=today()?"encerrado":m.status)}${inp("video","▶️ Link dos melhores momentos (https://…)",doc.video||"",'inputmode="url"')}<label><input type="checkbox" name="sync" style="display:inline;width:auto" checked> Atualizar placar, gols, assistências e cartões pelos lances</label><label><input type="checkbox" name="notas" style="display:inline;width:auto"> Dar nota automática a quem está sem nota</label>`,
+ async f=>{read();const ev=list.map(e=>clean({m:String(e.m||"").trim(),type:e.type,t:e.t,p:e.p||"",p2:e.p2||"",txt:String(e.txt||"").trim()}));
+  const old=D.matches.get(id),o=noId({...old,status:f.get("status"),meu:true}),stats=Object.fromEntries(Object.entries(old.stats||{}).map(([k,v])=>[k,{...v}]));
+  const add=(p,t,sub)=>{if(p&&!stats[p])stats[p]={t,r:0,g:0,a:0,min:compDoc(old.comp)?.mins||90,yc:0,rc:0,sv:0,og:0,err:0,sub}};
+  for(const e of ev){add(e.p,e.t,false);add(e.p2,e.t,e.type==="sub")}
+  if(f.get("sync")&&o.status!=="agendado"){for(const[pid,s]of Object.entries(stats)){const n=g=>ev.filter(g).length;s.g=n(e=>GOLS.includes(e.type)&&e.p===pid);s.a=n(e=>GOLS.includes(e.type)&&e.p2===pid);s.og=n(e=>e.type==="contra"&&e.p===pid);s.yc=n(e=>e.type==="yc"&&e.p===pid);s.rc=n(e=>e.type==="rc"&&e.p===pid);const d=n(e=>(e.type==="defesa"||e.type==="defpen")&&e.p===pid);if(d)s.sv=d}
+   const placar=t=>ev.filter(e=>(GOLS.includes(e.type)||e.type==="contra")&&ladoDoGol(old,e)===t).length;o.hs=placar(old.home);o.as=placar(old.away)}
+  if(f.get("notas"))for(const[pid,s]of Object.entries(stats))if(!num(s.r))s.r=notaAuto(o,pid,s,ev);
+  o.stats=stats;const video=String(f.get("video")).trim();
+  await ref("selections","ev_"+id).set({type:"events",name:"lances",list:ev,video});await ref("matches",id).set(fix(o));
+  const c=compDoc(old.comp);if(c&&!old.fase&&o.status!=="agendado")await organiza(c);render()});
+ function read(){form.querySelectorAll("#evl [data-i]").forEach(d=>{const e=list[+d.dataset.i];d.querySelectorAll("[data-f]").forEach(x=>{const k=x.dataset.f;e[k]=k==="p"||k==="p2"?x.value.split("|")[1]||"":x.value})})}
+ const redraw=()=>$("#evl").innerHTML=list.map(row).join("");
+ form.addEventListener("click",e=>{const b=e.target.closest("[data-add],[data-del]");if(!b)return;read();
+  if(b.dataset.add){const last=list.at(-1);list.push({m:"",type:b.dataset.add,t:last?.t||m.home,p:"",p2:""});redraw();$("#evl").lastElementChild.scrollIntoView({behavior:"smooth",block:"center"})}else{list.splice(+b.dataset.del,1);redraw()}});
+ form.addEventListener("change",e=>{if(e.target.dataset.f==="type"||e.target.dataset.f==="t"){const d=e.target.closest("[data-i]"),x=list[+d.dataset.i],antes=x.t;read();if(x.t!==antes){x.p="";x.p2=""}redraw()}})};
+
+/* ---------- imagem do placar para mandar no grupo ---------- */
+const carrega=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+async function cartaz(id){const m=D.matches.get(id),c=document.createElement("canvas"),g=c.getContext("2d"),W=c.width=1080;c.height=1350;
+ const cor=t=>/^#[0-9a-f]{6}$/i.test(D.teams.get(t)?.color||"")?D.teams.get(t).color:"#0b5d3f";
+ g.fillStyle="#14171c";g.fillRect(0,0,W,1350);for(const[x,t]of[[0,m.home],[W,m.away]]){const r=g.createRadialGradient(x,0,0,x,0,850);r.addColorStop(0,cor(t)+"cc");r.addColorStop(1,cor(t)+"00");g.fillStyle=r;g.fillRect(0,0,W,1350)}
+ const txt=(s,x,y,size,max=1000,alpha=1)=>{g.globalAlpha=alpha;g.fillStyle="#fff";g.textAlign="center";g.font=`800 ${size}px system-ui,sans-serif`;g.fillText(s,x,y,max);g.globalAlpha=1};
+ txt("⚡ VÁRZEA SCORE",540,110,46);txt((m.comp||"Amistoso")+(m.fase?" · "+m.fase:""),540,200,38,1000,.8);txt(br(m.date)+(m.time?" · "+m.time:""),540,252,32,1000,.6);
+ for(const[x,t]of[[220,m.home],[860,m.away]]){const img=await carrega(window.imgUrl(D.teams.get(t)?.img));if(img){const k=Math.min(280/img.width,280/img.height);g.drawImage(img,x-img.width*k/2,500-img.height*k/2,img.width*k,img.height*k)}txt(tname(t),x,710,46,380)}
+ const[h,a]=score(m);txt(m.status==="agendado"?"×":h+" - "+a,540,550,150,330);txt(m.status==="encerrado"?"FIM DE JOGO":m.status==="ao vivo"?"AO VIVO":"EM BREVE",540,620,32,300,.7);
+ const ev=lances(id);[[220,m.home],[860,m.away]].forEach(([x,t])=>{let l=ev.filter(e=>(GOLS.includes(e.type)||e.type==="contra")&&ladoDoGol(m,e)===t).map(e=>`⚽ ${curto(e.p)||"Gol"}${e.m?" "+e.m+"'":""}${e.type==="pen"?" (P)":e.type==="contra"?" (GC)":""}`);
+  if(!l.length)l=Object.entries(m.stats||{}).filter(([,s])=>s.t===t&&int(s.g)).map(([i,s])=>`⚽ ${curto(i)}${int(s.g)>1?" ×"+int(s.g):""}`);l.slice(0,9).forEach((s,i)=>txt(s,x,790+i*48,34,420,.9))});
+ const best=motm(m);if(best)txt("⭐ Craque: "+quem(best)+" · "+num(m.stats[best].r),540,1270,38);return c}
+let cartazPronto=null;
+document.addEventListener("click",async e=>{const s=e.target.closest("[data-share]"),l=e.target.closest("[data-sharelink]");
+ try{if(l){const url=location.origin+location.pathname+"#jogo-"+l.dataset.sharelink;if(navigator.share)await navigator.share({title:"Várzea Score",url});else{await navigator.clipboard.writeText(url);toast("Link copiado ✔")}}
+  if(s){const c=await cartaz(s.dataset.share),url=c.toDataURL("image/png"),bytes=Uint8Array.from(atob(url.split(",")[1]),x=>x.charCodeAt(0));cartazPronto=new File([bytes],"placar.png",{type:"image/png"});
+   open("Imagem do placar",`<img src="${url}" alt="Placar" style="width:100%;border-radius:14px;margin-bottom:10px"><button type="button" class="btn" data-sendimg style="width:100%">📤 Enviar para os amigos</button><p class="mut">Ou segure o dedo na imagem para salvar.</p>`,async()=>{});$("#sheet form > .btn:last-child").hidden=true}
+  if(e.target.closest("[data-sendimg]")&&cartazPronto){if(navigator.canShare?.({files:[cartazPronto]}))await navigator.share({files:[cartazPronto]});else toast("Segure o dedo na imagem para salvar.")}
+ }catch(x){if(x.name!=="AbortError")toast("Não deu para compartilhar. Segure o dedo na imagem para salvar.")}});
